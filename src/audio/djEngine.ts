@@ -80,6 +80,8 @@ export class DjAudioEngine {
 
   private crossfaderPos = 0.5;
   private crossfaderCurve: CrossfaderCurve = 'smooth';
+  private masterVolumeValue = 0.88;
+  private isMuted = false;
   private builtInCache = new Map<string, AudioBuffer>();
 
   // Scratch synth feedback throttle
@@ -636,8 +638,15 @@ export class DjAudioEngine {
   }
 
   public setMasterVolume(vol: number): void {
+    this.masterVolumeValue = Math.max(0, Math.min(1.2, vol));
     if (!this.masterGain || !this.ctx) return;
-    this.masterGain.gain.setTargetAtTime(Math.max(0, Math.min(1.2, vol)), this.ctx.currentTime, 0.015);
+    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : this.masterVolumeValue, this.ctx.currentTime, 0.015);
+  }
+
+  public setMasterMute(muted: boolean): void {
+    this.isMuted = muted;
+    if (!this.masterGain || !this.ctx) return;
+    this.masterGain.gain.setTargetAtTime(muted ? 0 : this.masterVolumeValue, this.ctx.currentTime, 0.015);
   }
 
   public setPadVolume(vol: number): void {

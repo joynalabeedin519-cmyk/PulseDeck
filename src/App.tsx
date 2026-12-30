@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Disc3, Circle, Square, VolumeX, Download, X, RotateCw } from 'lucide-react';
+import { Disc3, Circle, Square, VolumeX, Download, X, RotateCw, Settings } from 'lucide-react';
 import {
   BUILT_IN_TRACKS,
   SOUND_PADS,
@@ -14,6 +14,7 @@ import { djEngine, type MeterReadings } from './audio/djEngine';
 import { DeckPanel } from './components/DeckPanel';
 import { CenterMixer } from './components/CenterMixer';
 import { SoundPadBoard } from './components/SoundPadBoard';
+import { SettingsModal } from './components/SettingsModal';
 
 const DECK_A_ACCENT = '#3B82F6';
 const DECK_B_ACCENT = '#F97316';
@@ -142,6 +143,8 @@ export default function App() {
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [recordedAudio, setRecordedAudio] = useState<{ url: string; name: string } | null>(null);
+  const [isMuted, setIsMuted] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const deckARef = useRef(deckA);
   const deckBRef = useRef(deckB);
@@ -475,10 +478,65 @@ export default function App() {
       const res = await djEngine.stopRecording();
       if (res) {
         const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '-');
-        setRecordedAudio({ url: res.url, name: `PulseDeck-${stamp}.webm` });
+        setRecordedAudio({ url: res.url, name: `Talvoro-${stamp}.webm` });
       }
     }
   }, [isRecording]);
+
+  const handleToggleMute = useCallback(() => {
+    djEngine.ensureContext();
+    setIsMuted((prev) => {
+      const next = !prev;
+      djEngine.setMasterMute(next);
+      return next;
+    });
+  }, []);
+
+  const handleResetAll = useCallback(() => {
+    djEngine.stopAllSfx();
+    setActiveBeat(null);
+    setCrossfader(0.5);
+    setCrossfaderCurve('smooth');
+    setMasterVolume(0.9);
+    setPadVolume(0.95);
+    setIsMuted(false);
+    djEngine.setMasterMute(false);
+    djEngine.setMasterVolume(0.9);
+    djEngine.setPadVolume(0.95);
+    djEngine.setCrossfader(0.5, 'smooth');
+    setFx({
+      echoEnabled: false,
+      echoMix: 0.38,
+      echoFeedback: 0.42,
+      echoBeats: 0.5,
+      reverbEnabled: false,
+      reverbMix: 0.35,
+      flangerEnabled: false,
+      flangerDepth: 0.45,
+      padEchoEnabled: true,
+    });
+    (['A', 'B'] as DeckId[]).forEach((id) => {
+      djEngine.setDeckEq(id, 0, 0, 0, false, false, false);
+      djEngine.setDeckFilter(id, 0);
+      djEngine.setDeckVolume(id, 0.85);
+      djEngine.setDeckPitch(id, 0);
+      djEngine.setDeckLoop(id, false, 0, 0);
+      setDeckState(id, (p) => ({
+        ...p,
+        volume: 0.85,
+        eqHigh: 0,
+        eqMid: 0,
+        eqLow: 0,
+        eqKillHigh: false,
+        eqKillMid: false,
+        eqKillLow: false,
+        filter: 0,
+        pitchPercent: 0,
+        bpm: p.baseBpm,
+        loopActive: false,
+      }));
+    });
+  }, [setDeckState]);
 
   const handleRotateToggle = useCallback(() => {
     setForceLandscape((prev) => !prev);
@@ -531,9 +589,9 @@ export default function App() {
           useLandscapeConsole ? 'h-9' : 'h-10'
         }`}
       >
-        <div className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-white whitespace-nowrap shrink-0">
+        <div className="inline-flex items-center gap-1.5 font-display text-sm font-bold tracking-tight text-white whitespace-nowrap shrink-0">
           <Disc3 className="w-4 h-4 text-blue-500" />
-          <span>PulseDeck</span>
+          <span>Talvoro</span>
         </div>
 
         {/* On mobile landscape, tuck the 3 one-tap beat loop buttons right inside the slim header to maximize pad & deck space */}
@@ -615,25 +673,27 @@ export default function App() {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              djEngine.stopAllSfx();
-              setActiveBeat(null);
-            }}
-            className="p-1.5 rounded bg-[#0E1116] border border-white/10 text-slate-300 hover:text-white"
-            title={isBn ? 'সাউন্ড বন্ধ' : 'Stop SFX'}
-            aria-label="Stop all sounds"
-          >
-            <VolumeX className="w-3.5 h-3.5" />
-          </button>
+          {isMuted && (
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-red-600/20 border border-red-500/50 text-[10px] font-semibold text-red-300 whitespace-nowrap"
+              title={isBn ? 'আনমিউট করুন' : 'Unmute'}
+            >
+              <VolumeX className="w-3 h-3" />
+              <span>{isBn ? 'মিউট' : 'Muted'}</span>
+            </button>
+          )}
 
           <button
             type="button"
-            onClick={() => setLanguage((l) => (l === 'bn' ? 'en' : 'bn'))}
-            className="px-2 py-1 rounded bg-white/[0.08] border border-white/10 text-[10px] font-semibold text-white whitespace-nowrap"
+            onClick={() => setSettingsOpen(true)}
+            className="hw-btn inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#22262F] hover:bg-[#2A2F3A] border border-white/12 text-[10px] font-semibold text-slate-100 whitespace-nowrap"
+            title={isBn ? 'সেটিংস' : 'Settings'}
+            aria-label={isBn ? 'সেটিংস' : 'Settings'}
           >
-            {isBn ? 'EN' : 'বাংলা'}
+            <Settings className="w-3.5 h-3.5" />
+            <span>{isBn ? 'সেটিংস' : 'Settings'}</span>
           </button>
         </div>
       </header>
@@ -878,6 +938,17 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {/* In-app Settings Panel (Mute, Language, Reset Mixer, Privacy Policy) */}
+      <SettingsModal
+        open={settingsOpen}
+        language={language}
+        isMuted={isMuted}
+        onClose={() => setSettingsOpen(false)}
+        onToggleMute={handleToggleMute}
+        onLanguageChange={setLanguage}
+        onResetAll={handleResetAll}
+      />
     </div>
   );
 }
