@@ -1,0 +1,6 @@
+{
+  "name": "PulseDeck DJ Mixer",
+  "description": "Full-featured virtual DJ mixer machine with dual turntables, 3-band EQ, crossfader, live FX, 16 tactile DJ sound pads, beat sequencer, and mix recording.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
